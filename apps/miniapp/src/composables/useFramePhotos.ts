@@ -1,25 +1,9 @@
 import { computed, ref } from "vue";
 
-import { ensurePrivacyAuthorization } from "../utils/privacy";
+import { pickPhotos } from "../utils/photoPicker";
 import { MAX_FRAME_PHOTOS, resolvePhotoFields, type PhotoField, type PhotoFields } from "./borderWatermark";
 import type { FramePhoto } from "./frameComposition";
 import { readPhotoMetadata, type PhotoMetadata } from "./photoMetadata";
-
-interface SelectedFile {
-  tempFilePath: string;
-  size: number;
-}
-
-interface MediaPicker {
-  chooseMedia?: (options: {
-    count: number;
-    mediaType: ["image"];
-    sizeType: ["original"];
-    sourceType: Array<"album" | "camera">;
-    success: (result: { tempFiles: SelectedFile[] }) => void;
-    fail: (reason: unknown) => void;
-  }) => void;
-}
 
 interface EditorPhoto {
   id: number;
@@ -29,28 +13,6 @@ interface EditorPhoto {
   metadata: PhotoMetadata | null;
   metadataStatus: "reading" | "found" | "empty" | "error";
   edits: Partial<PhotoFields>;
-}
-
-export function pickFrameImages(count: number, albumOnly = false): Promise<SelectedFile[]> {
-  const sourceType: Array<"album" | "camera"> = albumOnly ? ["album"] : ["album", "camera"];
-  return new Promise((resolve, reject) => {
-    // #ifdef MP-WEIXIN
-    const mediaApi = uni as MediaPicker;
-    if (mediaApi.chooseMedia) {
-      mediaApi.chooseMedia({ count, sourceType, mediaType: ["image"], sizeType: ["original"],
-        success: (result) => resolve(result.tempFiles), fail: reject });
-      return;
-    }
-    // #endif
-
-    uni.chooseImage({ count, sourceType, sizeType: ["original"],
-      success(result) {
-        const paths = Array.isArray(result.tempFilePaths) ? result.tempFilePaths : [result.tempFilePaths];
-        const files = Array.isArray(result.tempFiles) ? result.tempFiles : [result.tempFiles];
-        resolve(paths.map((path, index) => ({ tempFilePath: path, size: Number(files[index]?.size ?? 0) })));
-      }, fail: reject,
-    });
-  });
 }
 
 export function describeFrameError(reason: unknown) {
@@ -75,11 +37,8 @@ export function useFramePhotos() {
     if (picking.value || !ready.value || photos.value.length >= MAX_FRAME_PHOTOS) return;
     picking.value = true;
     try {
-      // #ifdef MP-WEIXIN
-      await ensurePrivacyAuthorization();
-      // #endif
       const capacity = MAX_FRAME_PHOTOS - photos.value.length;
-      const files = await pickFrameImages(capacity);
+      const files = await pickPhotos(capacity);
       if (!files.length) return;
 
       ready.value = false;
@@ -115,10 +74,8 @@ export function useFramePhotos() {
         }
       }
       if (skipped) uni.showToast({ title: `${skipped} 张照片无法读取`, icon: "none" });
-    } catch (reason) {
-      const message = describeFrameError(reason);
-      if (!/cancel/i.test(message)) uni.showModal({ title: "无法选择照片", content: /privacy|auth|declare/i.test(message)
-        ? "请同意微信的隐私保护提示，并在设置中检查相册权限。" : "请检查相册权限，或重新选择照片。", showCancel: false });
+    } catch {
+      uni.showToast({ title: "暂时无法导入照片，请重试", icon: "none" });
     } finally {
       ready.value = true;
       picking.value = false;

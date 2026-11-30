@@ -11,20 +11,27 @@ interface PrivacyApi {
 
 export function ensurePrivacyAuthorization() {
   const privacyApi = uni as unknown as PrivacyApi;
-  if (!privacyApi.getPrivacySetting || !privacyApi.requirePrivacyAuthorize) {
-    return Promise.resolve();
-  }
-
   return new Promise<void>((resolve, reject) => {
-    privacyApi.getPrivacySetting?.({
+    function requestAuthorization() {
+      if (privacyApi.requirePrivacyAuthorize) {
+        privacyApi.requirePrivacyAuthorize({ success: resolve, fail: reject });
+      } else {
+        // The sensitive API can trigger WeChat's official prompt on its own.
+        resolve();
+      }
+    }
+
+    if (!privacyApi.getPrivacySetting) {
+      requestAuthorization();
+      return;
+    }
+
+    privacyApi.getPrivacySetting({
       success(setting) {
-        if (!setting.needAuthorization) {
-          resolve();
-          return;
-        }
-        privacyApi.requirePrivacyAuthorize?.({ success: resolve, fail: reject });
+        if (setting.needAuthorization) requestAuthorization();
+        else resolve();
       },
-      fail: resolve,
+      fail: requestAuthorization,
     });
   });
 }

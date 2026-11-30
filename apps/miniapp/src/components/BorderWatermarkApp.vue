@@ -7,10 +7,10 @@ import {
 import { drawFrame, getFrameCanvas, storeFrameLogo, type FrameCanvas, type FrameFileType } from "../composables/frameCanvas";
 import { createFrameComposition, type FramePhoto } from "../composables/frameComposition";
 import { useFrameExport } from "../composables/useFrameExport";
-import { describeFrameError, pickFrameImages, useFramePhotos } from "../composables/useFramePhotos";
+import { describeFrameError, useFramePhotos } from "../composables/useFramePhotos";
 import { useTheme } from "../composables/useTheme";
 import { brandLogoPacks, framePresets, type BrandLogoId, type FramePreset, type TemplateGroup } from "../config/borderWatermark";
-import { ensurePrivacyAuthorization } from "../utils/privacy";
+import { pickPhotos } from "../utils/photoPicker";
 
 type EditorTab = "templates" | "frame" | "mark" | "metadata";
 type Collection = "all" | TemplateGroup | "favorites" | "personal";
@@ -189,16 +189,13 @@ async function chooseLogo() {
   if (customLogoBusy.value || picking.value) return;
   customLogoBusy.value = true;
   try {
-    // #ifdef MP-WEIXIN
-    await ensurePrivacyAuthorization();
-    // #endif
-    const [file] = await pickFrameImages(1, true);
+    const [file] = await pickPhotos(1, true);
     if (!file) return;
     settings.logoPath = await storeFrameLogo(file.tempFilePath, file.size);
     setBrandMode("image");
   } catch (error) {
     const message = describeFrameError(error);
-    if (!/cancel/i.test(message)) uni.showToast({ title: message.includes("2 MB") ? message : "无法导入这张标识图片", icon: "none" });
+    uni.showToast({ title: message.includes("2 MB") ? message : "无法导入这张标识图片", icon: "none" });
   } finally {
     customLogoBusy.value = false;
   }
