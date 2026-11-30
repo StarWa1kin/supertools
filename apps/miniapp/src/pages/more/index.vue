@@ -1,24 +1,37 @@
 <script setup lang="ts">
 import {
+  onHide,
   onShareAppMessage,
   onShareTimeline,
   onShow,
 } from "@dcloudio/uni-app";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 
 import ToolAppIcon from "../../components/ToolAppIcon.vue";
 import ThemeSwitcher from "../../components/ThemeSwitcher.vue";
+import { useMoreApps } from "../../composables/useMoreApps";
 import { createPageShare } from "../../composables/usePageShare";
 import { useTheme } from "../../composables/useTheme";
 import { usePrimaryApp } from "../../composables/usePrimaryApp";
-import {
-  getEnabledApps,
-  isAppAvailable,
-  type ToolApp,
-} from "../../config/apps";
+import { isAppAvailable, type ToolApp } from "../../config/apps";
+import OrganizeButton from "./OrganizeButton.vue";
+import ToolSettingsDrawer from "./ToolSettingsDrawer.vue";
 
-const apps = getEnabledApps();
-const availableCount = apps.filter((app) => isAppAvailable(app)).length;
-const developingCount = apps.length - availableCount;
+const {
+  visibleApps,
+  layoutApps,
+  hasCustomLayout,
+  toggleAppVisibility,
+  moveApp,
+  resetLayout,
+} = useMoreApps();
+const settingsOpen = ref(false);
+const availableCount = computed(
+  () => visibleApps.value.filter((app) => isAppAvailable(app)).length,
+);
+const developingCount = computed(
+  () => visibleApps.value.length - availableCount.value,
+);
 const { themeClass } = useTheme();
 const { primaryAppId, refreshPrimaryApp, setPrimaryApp } = usePrimaryApp();
 let suppressNextOpen = false;
@@ -35,6 +48,41 @@ function appIsAvailable(app: ToolApp) {
   return isAppAvailable(app);
 }
 
+function reportSaveResult(saved: boolean) {
+  if (!saved) {
+    uni.showToast({ title: "工具布局保存失败，请重试", icon: "none" });
+  }
+}
+
+function saveMove(appId: string, target: number) {
+  reportSaveResult(moveApp(appId, target));
+}
+
+function closeSettings() {
+  settingsOpen.value = false;
+  // #ifdef H5
+  void nextTick(() => document.querySelector<HTMLElement>(".tool-settings-trigger")?.focus());
+  // #endif
+}
+
+// #ifdef H5
+function handleButtonKey(event: KeyboardEvent) {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const target = event.target;
+  if (
+    target instanceof HTMLElement &&
+    target.matches(':is([role="button"], [role="switch"]):not(button):not([disabled])') &&
+    target.closest(".more-page")
+  ) {
+    event.preventDefault();
+    if (!event.repeat) target.click();
+  }
+}
+
+onMounted(() => document.addEventListener("keydown", handleButtonKey));
+onUnmounted(() => document.removeEventListener("keydown", handleButtonKey));
+// #endif
+
 function openApp(app: ToolApp) {
   if (suppressNextOpen) {
     suppressNextOpen = false;
@@ -50,7 +98,7 @@ function openApp(app: ToolApp) {
 }
 
 function choosePrimaryApp(app: ToolApp) {
-  if (!appIsAvailable(app)) return;
+  if (settingsOpen.value || !appIsAvailable(app)) return;
 
   suppressNextOpen = true;
 
@@ -73,6 +121,7 @@ function choosePrimaryApp(app: ToolApp) {
 }
 
 onShow(refreshPrimaryApp);
+onHide(() => { settingsOpen.value = false; });
 </script>
 
 <template>
@@ -105,9 +154,15 @@ onShow(refreshPrimaryApp);
       <ThemeSwitcher />
     </view>
 
-    <view class="app-grid" aria-label="全部工具">
+    <OrganizeButton
+      v-if="layoutApps.length"
+      :expanded="settingsOpen"
+      @toggle="settingsOpen = true"
+    />
+
+    <view v-if="visibleApps.length" class="app-grid" aria-label="显示的工具">
       <view
-        v-for="(app, index) in apps"
+        v-for="(app, index) in visibleApps"
         :key="app.id"
         :class="[
           'app-launcher',
@@ -117,9 +172,13 @@ onShow(refreshPrimaryApp);
             'app-launcher--unavailable': !appIsAvailable(app),
           },
         ]"
-        :style="{ animationDelay: `${index * 45}ms` }"
+        :style="{ animationDelay: `${Math.min(index, 5) * 40}ms` }"
         :hover-class="appIsAvailable(app) ? 'app-launcher--pressed' : 'none'"
-        :hover-stay-time="80"
+        :hover-start-time="0"
+        :hover-stay-time="60"
+        role="button"
+        :tabindex="appIsAvailable(app) ? 0 : -1"
+        :aria-label="app.name"
         :aria-disabled="!appIsAvailable(app)"
         @click="openApp(app)"
         @longpress="choosePrimaryApp(app)"
@@ -141,28 +200,44 @@ onShow(refreshPrimaryApp);
       </view>
     </view>
 
-    <text class="launcher-hint">长按应用图标，可设为首页主应用</text>
-
-    <view v-if="apps.length === 0" class="empty-state">
-      <text class="empty-state__mark">＋</text>
-      <text class="empty-state__title">还没有可用工具</text>
-      <text class="empty-state__detail"
-        >在应用注册表中启用工具后，它会出现在这里。</text
-      >
+    <view v-else class="empty-state">
+      <text class="empty-state__title">
+        {{ layoutApps.length ? "工具已全部隐藏" : "还没有可用工具" }}
+      </text>
+      <text v-if="layoutApps.length" class="empty-state__detail">
+        点右下角的齿轮，重新显示工具。
+      </text>
     </view>
+
+    <text v-if="availableCount" class="launcher-hint">
+      长按应用图标，可设为首页主应用
+    </text>
 
     <view class="library-footer">
       <view class="library-footer__line" />
       <text v-if="developingCount > 0">
         {{ availableCount }} READY / {{ developingCount }} IN DEV
       </text>
-      <text v-else>{{ apps.length }} APPS / READY</text>
+      <text v-else>{{ visibleApps.length }} APPS / READY</text>
     </view>
+    <ToolSettingsDrawer
+      v-if="settingsOpen"
+      :apps="layoutApps"
+      :can-reset="hasCustomLayout"
+      @close="closeSettings"
+      @move="saveMove"
+      @visibility="reportSaveResult(toggleAppVisibility($event))"
+      @reset="reportSaveResult(resetLayout())"
+    />
   </view>
 </template>
 
 <style scoped>
 .more-page {
+  --more-content-width: 720px;
+  --settings-trigger-size: max(48px, 96rpx);
+  --settings-trigger-right: max(32rpx, calc((100vw - var(--more-content-width)) / 2));
+  --organize-ease: cubic-bezier(0.23, 1, 0.32, 1);
   position: relative;
   min-height: 100vh;
   overflow: hidden;
@@ -175,7 +250,7 @@ onShow(refreshPrimaryApp);
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 720px;
+  max-width: var(--more-content-width);
   margin: 0 auto;
   padding: 0 8rpx;
 }
@@ -275,7 +350,7 @@ onShow(refreshPrimaryApp);
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 720px;
+  max-width: var(--more-content-width);
   min-height: 80rpx;
   margin: 42rpx auto 0;
   padding: 8rpx 4rpx 8rpx 8rpx;
@@ -311,8 +386,8 @@ onShow(refreshPrimaryApp);
   column-gap: 18rpx;
   row-gap: 50rpx;
   width: 100%;
-  max-width: 720px;
-  margin: 44rpx auto 0;
+  max-width: var(--more-content-width);
+  margin: 36rpx auto 0;
 }
 
 .app-launcher {
@@ -327,6 +402,11 @@ onShow(refreshPrimaryApp);
 
 .app-icon-wrap {
   position: relative;
+}
+
+.app-icon-art {
+  position: relative;
+  transition: transform 180ms var(--organize-ease);
 }
 
 .primary-badge {
@@ -378,12 +458,9 @@ onShow(refreshPrimaryApp);
   font-weight: 800;
 }
 
-.app-launcher--pressed {
-  transform: scale(0.92) !important;
-  opacity: 0.72 !important;
-  transition:
-    transform 100ms ease-out,
-    opacity 100ms ease-out;
+.app-launcher--pressed .app-icon-art {
+  transform: scale(0.95);
+  transition-duration: 90ms;
 }
 
 .app-launcher__name {
@@ -411,25 +488,13 @@ onShow(refreshPrimaryApp);
 
 .empty-state {
   display: flex;
-  margin-top: 100rpx;
+  margin-top: 50rpx;
   align-items: center;
   flex-direction: column;
   text-align: center;
 }
 
-.empty-state__mark {
-  display: flex;
-  width: 112rpx;
-  height: 112rpx;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed var(--color-soft-border);
-  border-radius: 28rpx;
-  font-size: 46rpx;
-}
-
 .empty-state__title {
-  margin-top: 28rpx;
   font-weight: 700;
 }
 
@@ -443,7 +508,7 @@ onShow(refreshPrimaryApp);
 
 .library-footer {
   position: absolute;
-  right: 40rpx;
+  right: calc(var(--settings-trigger-right) + var(--settings-trigger-size) + 24rpx);
   bottom: 130rpx;
   left: 40rpx;
   display: flex;
@@ -482,8 +547,9 @@ onShow(refreshPrimaryApp);
     animation: none;
   }
 
-  .app-launcher--pressed {
-    transform: none !important;
+  .app-launcher .app-icon-art {
+    transform: none;
+    transition: none;
   }
 }
 </style>

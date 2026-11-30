@@ -3,6 +3,8 @@ import { computed, ref } from "vue";
 import type { UploadFile } from "element-plus";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useRoute, useRouter } from "vue-router";
+import GoldPriceSettings from "./GoldPriceSettings.vue";
+import type { AdminSection } from "../router";
 import {
   ArrowDown,
   ArrowUp,
@@ -35,6 +37,7 @@ import type {
 } from "../types";
 
 const props = defineProps<{
+  token: string;
   config: CodexWatchConfig;
   username: string;
   loading: boolean;
@@ -64,7 +67,6 @@ const emit = defineEmits<{
   refreshRequestLogs: [query?: RequestLogQuery];
 }>();
 
-type SectionId = "crawler" | "tutorials" | "community" | "reminder-settings" | "reminders" | "deployment" | "logs";
 const route = useRoute();
 const router = useRouter();
 const keywordInput = ref("");
@@ -83,10 +85,11 @@ const operationsSections = [
   { id: "reminders" as const, label: "推送测试", caption: "Reminders", icon: Bell },
   { id: "logs" as const, label: "请求日志", caption: "Request logs", icon: Document },
   { id: "deployment" as const, label: "一键部署", caption: "Deployment", icon: Promotion },
+  { id: "gold-price" as const, label: "今日金价", caption: "Gold price", icon: DataAnalysis },
 ];
 const sections = [...intelligenceSections, ...operationsSections];
 
-const activeSection = computed<SectionId>(() => (route.meta.section as SectionId | undefined) ?? "crawler");
+const activeSection = computed<AdminSection>(() => (route.meta.section as AdminSection | undefined) ?? "crawler");
 const current = computed(() => sections.find((item) => item.id === activeSection.value)!);
 const communityVisible = computed(() => Boolean(props.config.community?.qrCode));
 const isOperations = computed(() => operationsSections.some((item) => item.id === activeSection.value));
@@ -100,8 +103,8 @@ const activeReminderCount = computed(() => props.reminderSubscriptions.filter(
   (item) => item.isCurrentTemplate && item.remainingDeliveries > 0,
 ).length);
 
-function selectSection(section: SectionId) {
-  router.push(section === "crawler" ? "/codex-watch/crawler" : section === "tutorials" ? "/codex-watch/tutorials" : section === "community" ? "/codex-watch/community" : section === "reminder-settings" ? "/codex-watch/reminder-settings" : section === "reminders" ? "/ops/reminders" : section === "logs" ? "/ops/request-logs" : "/ops/deployment");
+function selectSection(section: AdminSection) {
+  router.push({ name: section });
   if (section === "logs") refreshRequestLogs();
 }
 
@@ -373,7 +376,7 @@ function reminderActionDisabled(subscription: ReminderSubscription) {
           <p class="workspace-kicker">{{ current.caption.toUpperCase() }} / {{ isOperations ? "OPERATIONS" : "CONFIGURATION" }}</p>
           <h1>{{ current.label }}</h1>
         </div>
-        <div class="save-state">
+        <div v-if="activeSection !== 'gold-price'" class="save-state">
           <span class="save-state-dot" />
           <span>上次保存 {{ formatUpdatedAt(config.updatedAt) }}</span>
         </div>
@@ -734,7 +737,13 @@ function reminderActionDisabled(subscription: ReminderSubscription) {
         </div>
       </section>
 
-      <footer v-if="!['deployment', 'reminders', 'logs'].includes(activeSection)" class="save-bar">
+      <GoldPriceSettings
+        v-if="activeSection === 'gold-price'"
+        :token="token"
+        @session-expired="emit('logout')"
+      />
+
+      <footer v-if="!isOperations" class="save-bar">
         <div><span class="save-bar-beacon" /><p><b>配置变更尚需保存</b><small>保存后公开接口与小程序同步生效</small></p></div>
         <el-button type="primary" size="large" :loading="saving" @click="submit">{{ saving ? "正在保存" : "保存全部配置" }}</el-button>
       </footer>

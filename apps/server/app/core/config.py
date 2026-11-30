@@ -50,6 +50,34 @@ class Settings(BaseSettings):
         gt=0,
         le=30,
     )
+    gold_price_data_dir: Path = Field(
+        default=DEFAULT_DATA_ROOT / "gold-price",
+        alias="GOLD_PRICE_DATA_DIR",
+    )
+    gold_reminder_template_id: str = Field(default="", alias="GOLD_REMINDER_TEMPLATE_ID")
+    gold_reminder_product_key: str = Field(
+        default="thing1", alias="GOLD_REMINDER_PRODUCT_KEY", pattern=r"^thing[0-9]+$"
+    )
+    gold_reminder_price_key: str = Field(
+        default="amount2", alias="GOLD_REMINDER_PRICE_KEY", pattern=r"^amount[0-9]+$"
+    )
+    gold_reminder_time_key: str = Field(
+        default="time3", alias="GOLD_REMINDER_TIME_KEY", pattern=r"^time[0-9]+$"
+    )
+    gold_price_fetch_interval_seconds: int = Field(
+        default=300,
+        alias="GOLD_PRICE_FETCH_INTERVAL_SECONDS",
+        ge=30,
+        le=86400,
+    )
+    oil_price_data_dir: Path = Field(
+        default=DEFAULT_DATA_ROOT / "oil-price", alias="OIL_PRICE_DATA_DIR"
+    )
+    oil_price_sync_enabled: bool = Field(default=True, alias="OIL_PRICE_SYNC_ENABLED")
+    oil_price_market_enabled: bool = Field(default=True, alias="OIL_PRICE_MARKET_ENABLED")
+    oil_price_sync_interval_seconds: int = Field(
+        default=1800, alias="OIL_PRICE_SYNC_INTERVAL_SECONDS", ge=300, le=86400
+    )
     admin_username: str = Field(default="admin", alias="ADMIN_USERNAME")
     admin_password: str = Field(default="come2u", alias="ADMIN_PASSWORD")
     admin_token_secret: str = Field(

@@ -26,6 +26,22 @@
       }
     },
     {
+      "path": "pages/gold-price/index",
+      "style": {
+        "navigationBarTitleText": "今日金价",
+        "enableShareAppMessage": true,
+        "enableShareTimeline": true
+      }
+    },
+    {
+      "path": "pages/oil-price/index",
+      "style": {
+        "navigationBarTitleText": "今日油价",
+        "enableShareAppMessage": true,
+        "enableShareTimeline": true
+      }
+    },
+    {
       "path": "pages/video-parser/index",
       "style": {
         "navigationBarTitleText": "视频解析",
@@ -62,9 +78,6 @@
       "path": "pages/border-watermark/index",
       "style": {
         "navigationBarTitleText": "边框水印",
-        "navigationBarTextStyle": "white",
-        "navigationBarBackgroundColor": "#11110f",
-        "backgroundColor": "#11110f",
         "enableShareAppMessage": true,
         "enableShareTimeline": true
       }

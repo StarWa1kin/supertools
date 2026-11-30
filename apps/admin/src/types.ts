@@ -98,3 +98,6 @@ export interface RequestLogQuery {
   status?: number;
   path?: string;
 }
+export interface GoldPriceConfig {
+  fetch_interval_seconds: number;
+}

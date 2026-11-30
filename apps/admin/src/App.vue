@@ -135,6 +135,7 @@ watch(
   />
   <AdminDashboard
     v-else
+    :token="admin.token.value"
     :config="admin.config.value"
     :username="admin.username.value"
     :loading="admin.loading.value"

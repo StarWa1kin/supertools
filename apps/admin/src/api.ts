@@ -2,6 +2,7 @@ import type {
   AdminSession,
   CodexWatchConfig,
   DeploymentStatus,
+  GoldPriceConfig,
   ReminderSubscription,
   ReminderTestResult,
   RequestLogPage,
@@ -52,6 +53,20 @@ export function getConfig(token: string) {
 
 export function saveConfig(token: string, config: CodexWatchConfig) {
   return request<CodexWatchConfig>("/api/v1/admin/codex-watch/config", {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify(config),
+  });
+}
+
+export function getGoldPriceConfig(token: string) {
+  return request<GoldPriceConfig>("/api/v1/admin/gold-price/config", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export function saveGoldPriceConfig(token: string, config: GoldPriceConfig) {
+  return request<GoldPriceConfig>("/api/v1/admin/gold-price/config", {
     method: "PUT",
     headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify(config),

@@ -10,6 +10,7 @@ import {
   type ResetForecast,
   type WatchPost,
 } from "../api/codexWatch";
+import { requestWechatSubscription } from "../api/wechatSubscription";
 
 export type WatchConclusionKind = "clear" | "signal" | "confirmed" | "offline";
 
@@ -125,18 +126,6 @@ export function buildReminderState(
     title: "订阅重置提醒",
     caption: "确认重置后通过微信服务通知提醒",
   };
-}
-
-function requestResetSubscription(templateId: string) {
-  return new Promise<Record<string, string>>((resolve, reject) => {
-    uni.requestSubscribeMessage({
-      tmplIds: [templateId],
-      success(result) {
-        resolve(result as unknown as Record<string, string>);
-      },
-      fail: reject,
-    });
-  });
 }
 
 function showSubscriptionSettingsGuide() {
@@ -258,7 +247,7 @@ export function useCodexWatch() {
     subscribing.value = true;
     try {
       const templateId = reminderTemplateId.value;
-      const permission = await requestResetSubscription(templateId);
+      const permission = await requestWechatSubscription(templateId);
       if (permission[templateId] !== "accept") {
         showSubscriptionSettingsGuide();
         return;

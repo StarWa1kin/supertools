@@ -7,6 +7,7 @@ export type AdminSection =
   | "reminder-settings"
   | "reminders"
   | "logs"
+  | "gold-price"
   | "deployment";
 
 const routes = [
@@ -17,6 +18,7 @@ const routes = [
   { path: "/codex-watch/reminder-settings", name: "reminder-settings", component: () => import("./components/AdminDashboard.vue"), meta: { section: "reminder-settings" } },
   { path: "/ops/reminders", name: "reminders", component: () => import("./components/AdminDashboard.vue"), meta: { section: "reminders" } },
   { path: "/ops/request-logs", name: "logs", component: () => import("./components/AdminDashboard.vue"), meta: { section: "logs" } },
+  { path: "/ops/gold-price", name: "gold-price", component: () => import("./components/AdminDashboard.vue"), meta: { section: "gold-price" } },
   { path: "/ops/deployment", name: "deployment", component: () => import("./components/AdminDashboard.vue"), meta: { section: "deployment" } },
   { path: "/", redirect: "/codex-watch/crawler" },
   { path: "/:pathMatch(.*)*", redirect: "/codex-watch/crawler" },

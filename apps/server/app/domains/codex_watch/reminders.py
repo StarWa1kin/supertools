@@ -155,31 +155,40 @@ class WechatClient:
         *,
         is_test: bool = False,
     ) -> None:
-        token = await self._get_access_token()
         settings = self.settings
+        await self.send_subscription(
+            subscription.openid, subscription.template_id, settings.page,
+            {
+                settings.status_key: {
+                    "value": "【测试】Codex 全局额度已重置" if is_test else "Codex 全局额度已重置"
+                },
+                settings.time_key: {
+                    "value": event.published_at.astimezone().strftime("%Y-%m-%d %H:%M")
+                },
+                settings.remark_key: {
+                    "value": "这是管理员发起的测试消息" if is_test else "打开小程序查看适用范围"
+                },
+            },
+        )
+
+    async def send_subscription(
+        self, openid: str, template_id: str, page: str, data: dict[str, dict[str, str]]
+    ) -> None:
+        try:
+            token = await self._get_access_token()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise WechatApiError("微信访问令牌暂时不可用") from exc
         await self._request(
             "POST",
             "/cgi-bin/message/subscribe/send",
             params={"access_token": token},
             json={
-                "touser": subscription.openid,
-                "template_id": subscription.template_id,
-                "page": settings.page,
+                "touser": openid,
+                "template_id": template_id,
+                "page": page,
                 "miniprogram_state": "formal",
                 "lang": "zh_CN",
-                "data": {
-                    settings.status_key: {
-                        "value": "【测试】Codex 全局额度已重置"
-                        if is_test
-                        else "Codex 全局额度已重置"
-                    },
-                    settings.time_key: {
-                        "value": event.published_at.astimezone().strftime("%Y-%m-%d %H:%M")
-                    },
-                    settings.remark_key: {
-                        "value": "这是管理员发起的测试消息" if is_test else "打开小程序查看适用范围"
-                    },
-                },
+                "data": data,
             },
         )
 

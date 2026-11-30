@@ -10,17 +10,26 @@ from app.admin.request_logs import get_request_log_store
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.domains.codex_watch.reminders import start_reminder_monitor, stop_reminder_monitor
+from app.domains.gold_price.service import GoldPriceService
+from app.domains.oil_price.service import OilPriceService
 from app.domains.video_parser.service import close_video_parser_service
 
 settings = get_settings()
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     start_reminder_monitor()
-    yield
-    await stop_reminder_monitor()
-    await close_video_parser_service()
+    gold_prices = GoldPriceService(settings)
+    app.state.gold_prices = gold_prices
+    oil_prices = OilPriceService(settings)
+    app.state.oil_prices = oil_prices
+    try:
+        async with gold_prices.collecting(), oil_prices.collecting():
+            yield
+    finally:
+        await stop_reminder_monitor()
+        await close_video_parser_service()
 
 
 app = FastAPI(

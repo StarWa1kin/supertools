@@ -8,6 +8,7 @@ from app.admin.deployment import DeploymentService, get_deployment_service
 from app.admin.request_logs import RequestLogStore, iter_request_log_store
 from app.admin.schemas import AdminLoginRequest, AdminSession, RequestLogPage
 from app.core.config import Settings, get_settings
+from app.domains.gold_price.router import admin_router as gold_price_router
 
 router = APIRouter()
 
@@ -58,3 +59,4 @@ async def request_logs(
 
 
 router.include_router(codex_watch_router, prefix="/codex-watch", tags=["admin-codex-watch"])
+router.include_router(gold_price_router, prefix="/gold-price", tags=["admin-gold-price"])
