@@ -9,6 +9,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 
 import ToolAppIcon from "../../components/ToolAppIcon.vue";
 import ThemeSwitcher from "../../components/ThemeSwitcher.vue";
+import { useApiEnvSwitch } from "../../composables/useApiEnvSwitch";
 import { useMoreApps } from "../../composables/useMoreApps";
 import { createPageShare } from "../../composables/usePageShare";
 import { useTheme } from "../../composables/useTheme";
@@ -34,6 +35,7 @@ const developingCount = computed(
 );
 const { themeClass } = useTheme();
 const { primaryAppId, refreshPrimaryApp, setPrimaryApp } = usePrimaryApp();
+const { apiEnvSwitchable, apiEnvLabel, openApiEnvSwitcher } = useApiEnvSwitch();
 let suppressNextOpen = false;
 
 const pageShare = createPageShare({
@@ -213,12 +215,15 @@ onHide(() => { settingsOpen.value = false; });
       长按应用图标，可设为首页主应用
     </text>
 
-    <view class="library-footer">
+    <view class="library-footer" @longpress="openApiEnvSwitcher">
       <view class="library-footer__line" />
       <text v-if="developingCount > 0">
         {{ availableCount }} READY / {{ developingCount }} IN DEV
       </text>
       <text v-else>{{ visibleApps.length }} APPS / READY</text>
+      <text v-if="apiEnvSwitchable" class="library-footer__api">
+        API · {{ apiEnvLabel }}
+      </text>
     </view>
     <ToolSettingsDrawer
       v-if="settingsOpen"
@@ -523,6 +528,13 @@ onHide(() => { settingsOpen.value = false; });
   height: 1px;
   flex: 1;
   background: currentColor;
+}
+
+.library-footer__api {
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @keyframes app-arrive {
